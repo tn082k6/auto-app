@@ -78,6 +78,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.network)
             implementation(libs.ktor.client.core) // Update-Prüfung (GitHub-Releases)
+            implementation(libs.haze) // Glas-Unschärfe (Leiste unten)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -132,7 +133,7 @@ compose.desktop {
             // Msi/Exe muss auf einem Windows-PC gebaut werden, Dmg auf dem Mac.
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg)
             packageName = "AutoApp OBD"
-            packageVersion = "1.3.3"
+            packageVersion = "1.3.4"
             macOS { iconFile.set(project.file("icons/AutoApp.icns")) }
             windows {
                 iconFile.set(project.file("icons/AutoApp.ico"))

@@ -24,6 +24,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,7 +71,8 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     val counter = remember { AppearCounter() }
     CompositionLocalProvider(LocalAppear provides counter) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenPadding),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenPadding)
+                .padding(bottom = LocalBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(CardGap),
             content = content,
         )
@@ -103,7 +108,7 @@ fun ScreenHeader(
     }
 }
 
-/** Karte: ruhige Fläche mit feiner Haarlinie, Radius 20. */
+/** Karte: Glasfläche mit Lichtkante, Radius 24. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -113,15 +118,13 @@ fun AppCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = colors()
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val press = rememberPress(0.98f)
     Column(
         modifier.appear()
             .then(if (onClick != null) press.scaleModifier else Modifier)
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.card)
-            .border(0.5.dp, c.border, shape)
+            .glass(shape)
             .then(if (onClick != null) press.clickModifier(onClick = onClick) else Modifier)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(spacing),
@@ -140,14 +143,16 @@ fun PillButton(
     icon: ImageVector? = null,
 ) {
     val c = colors()
-    val shape = RoundedCornerShape(14.dp)
-    val bg = if (primary) c.accent else c.track
+    val shape = RoundedCornerShape(24.dp)
     val fg = if (primary) c.onAccent else c.accent
     val press = rememberPress(0.96f)
     Row(
         modifier.then(press.scaleModifier).height(48.dp)
-            .clip(shape)
-            .background(if (enabled) bg else bg.copy(alpha = 0.4f))
+            .then(
+                if (primary) Modifier.clip(shape).background(if (enabled) c.accent else c.accent.copy(alpha = 0.4f)).gloss()
+                    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent)), shape)
+                else Modifier.glass(shape, strong = true)
+            )
             .then(press.clickModifier(enabled = enabled, onClick = onClick))
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -168,8 +173,7 @@ fun IconCircleButton(icon: ImageVector, contentDescription: String, onClick: () 
     val press = rememberPress(0.88f)
     Box(
         modifier.then(press.scaleModifier).size(44.dp)
-            .clip(CircleShape)
-            .background(c.card)
+            .glass(CircleShape, strong = true)
             .then(press.clickModifier(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
@@ -202,7 +206,7 @@ fun StatTile(label: String, value: String, unit: String, modifier: Modifier = Mo
     val c = colors()
     val shape = RoundedCornerShape(20.dp)
     Column(
-        modifier.clip(shape).background(c.card).border(0.5.dp, c.border, shape).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.glass(shape).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(label, color = c.muted, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -211,24 +215,33 @@ fun StatTile(label: String, value: String, unit: String, modifier: Modifier = Mo
     }
 }
 
-/** Umschalter wie „3 Monate | 6 Monate | 12 Monate“. */
+/** Umschalter wie „3 Monate | 6 Monate | 12 Monate“: Glasleiste, die gewählte Option als gleitende Glaspille. */
 @Composable
 fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = colors()
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.track).padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.fillMaxWidth().height(44.dp).glass(RoundedCornerShape(22.dp)).padding(3.dp),
     ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier.weight(1f).height(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) c.segmentOn else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, color = c.text, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+        val w = maxWidth / options.size.coerceAtLeast(1)
+        val x by androidx.compose.animation.core.animateDpAsState(
+            w * selected, androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 420f), label = "umschalter",
+        )
+        Box(
+            Modifier.offset(x = x).width(w).fillMaxHeight()
+                .glass(RoundedCornerShape(19.dp), strong = true)
+                .then(if (c.isDark) Modifier else Modifier.background(Color.White, RoundedCornerShape(19.dp))),
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { i, label ->
+                val on = i == selected
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .clip(RoundedCornerShape(19.dp))
+                        .clickable(role = Role.Tab) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = c.text, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                }
             }
         }
     }
@@ -284,7 +297,7 @@ fun StatusChip(text: String, dot: Color, modifier: Modifier = Modifier, onClick:
     val shape = RoundedCornerShape(20.dp)
     val press = rememberPress()
     Row(
-        modifier.appear().then(press.scaleModifier).height(40.dp).clip(shape).background(c.card).border(0.5.dp, c.border, shape)
+        modifier.appear().then(press.scaleModifier).height(40.dp).glass(shape)
             .then(if (onClick != null) press.clickModifier(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

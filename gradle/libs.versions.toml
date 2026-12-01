@@ -12,6 +12,8 @@ serialization = "1.13.0"
 kotlinxIo = "0.9.3"
 
 [libraries]
+# Unschärfe hinter Glasflächen (1.6.x: letzte Version für Compose 1.10 und iosX64)
+haze = { module = "dev.chrisbanes.haze:haze", version = "1.6.10" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

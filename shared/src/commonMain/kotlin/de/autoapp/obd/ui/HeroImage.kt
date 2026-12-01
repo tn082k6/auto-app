@@ -83,7 +83,7 @@ fun HeroImageSettings(data: AppData, store: AppStore) {
     AppCard(spacing = 10.dp) {
         Label("Bild oben")
         SegmentedControl(
-            listOf("Logo", "Golf", "Eigenes"),
+            listOf("Logo", "Beispielauto", "Eigenes"),
             kinds.indexOf(data.heroImage).coerceAtLeast(0),
             { i ->
                 if (kinds[i] == "own" && data.heroPhoto == null) picker.launch(PickSource.PHOTOS)
@@ -104,7 +104,7 @@ fun HeroImageSettings(data: AppData, store: AppStore) {
         Text("Eigenes Auto im gleichen Stil", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text(
             "Prompt kopieren, in ChatGPT oder Gemini einfügen und ein Foto deines Autos anhängen. " +
-                "Das Ergebnis speichern und oben unter „Eigenes“ auswählen. Das Golf-Bild zeigt, wie es aussehen soll.",
+                "Das Ergebnis speichern und oben unter „Eigenes“ auswählen. Das Beispielauto zeigt, wie es aussehen soll.",
             color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
         )
         Box(

@@ -85,7 +85,7 @@ fun AdapterScreen(controller: ObdController, state: ObdUiState, onBack: () -> Un
             modifier = Modifier.clickable { expert = !expert }.padding(vertical = 6.dp),
         )
         if (expert) ConsoleCard(state, controller)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp + LocalBottomInset.current))
     }
 }
 
@@ -94,8 +94,7 @@ private fun ObdCard(title: String, trailing: @Composable () -> Unit = {}, conten
     val C = colors()
     Column(
         Modifier.fillMaxWidth()
-            .background(C.card, RoundedCornerShape(18.dp))
-            .border(1.dp, C.border, RoundedCornerShape(18.dp))
+            .glass(RoundedCornerShape(24.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -250,8 +249,7 @@ private fun Tile(label: String, value: String?, unit: String, supported: Boolean
     val C = colors()
     Column(
         modifier.widthIn(min = 140.dp)
-            .background(C.bg, RoundedCornerShape(14.dp))
-            .border(1.dp, C.border, RoundedCornerShape(14.dp))
+            .glass(RoundedCornerShape(16.dp), strong = true)
             .padding(12.dp)
     ) {
         Text(label, color = C.muted, fontSize = 12.sp)

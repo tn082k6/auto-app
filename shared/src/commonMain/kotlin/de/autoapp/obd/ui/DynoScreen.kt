@@ -182,7 +182,7 @@ fun DynoScreen(data: AppData, store: AppStore, obd: ObdController, state: ObdUiS
             val kg = text.filter(Char::isDigit).toIntOrNull()
             if (kg == null || kg < 500 || kg > 4000) { err = "Bitte kg eingeben (Leergewicht + Fahrer)"; false } else { store.setMassKg(kg); true }
         }) {
-            AppTextField(text, { text = it }, "kg (Golf 7 TDI ca. 1.400 + Fahrer)", keyboardType = KeyboardType.Number)
+            AppTextField(text, { text = it }, "kg (Leergewicht + Fahrer, z. B. 1.480)", keyboardType = KeyboardType.Number)
         }
     }
 }

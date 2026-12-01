@@ -98,6 +98,13 @@ import de.autoapp.obd.ui.LoadingScreen
 import de.autoapp.obd.ui.BackTarget
 import de.autoapp.obd.ui.LocalBackTarget
 import de.autoapp.obd.ui.SystemBack
+import de.autoapp.obd.ui.glass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.foundation.layout.asPaddingValues
 import de.autoapp.obd.ui.SegmentedControl
 import de.autoapp.obd.ui.swipeBack
 import androidx.compose.runtime.CompositionLocalProvider
@@ -292,17 +299,22 @@ private fun AppContent(store: AppStore) {
         }
         SystemBack(backTarget)
         var firstFrame by remember { mutableStateOf(false) }
-        Column(Modifier.fillMaxSize().background(c.bg).drawWithContent {
+        // Glas-Look: farbiger Hintergrund, Inhalt läuft unter der schwebenden Leiste durch (dort unscharf)
+        val haze = remember { HazeState() }
+        val navInset = 92.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        Box(Modifier.fillMaxSize().drawWithContent {
             drawContent()
             if (!firstFrame) { firstFrame = true; trace("Erstes Bild gezeichnet") }
         }) {
+          Box(Modifier.fillMaxSize().hazeSource(haze)) {
+            de.autoapp.obd.ui.GlassBackground()
             Box(
-                Modifier.weight(1f).fillMaxWidth()
+                Modifier.fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .imePadding()
                     .swipeBack(backTarget)
             ) {
-              CompositionLocalProvider(LocalBackTarget provides backTarget) {
+              CompositionLocalProvider(LocalBackTarget provides backTarget, de.autoapp.obd.ui.LocalBottomInset provides navInset) {
                 // Seitenwechsel: Reiter gleiten zur Seite, Einstellungen und Adapter schieben sich darüber
                 AnimatedContent(
                     targetState = overlay to tab,
@@ -371,55 +383,55 @@ private fun AppContent(store: AppStore) {
                 }
               }
             }
+          }
             BottomNav(
                 selected = if (overlay == null) tab else null,
                 onSelect = { overlay = null; goTab(it) },
+                haze = haze,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
 
-/** Leiste unten wie bei iOS: Start, Verbrauch, Service, Tanken, Rechnungen, ABE. Ein leuchtender Strich gleitet zum gewählten Reiter. */
+/** Schwebende Glasleiste unten wie bei iOS: unscharf hinterlegt, die gewählte Seite als gleitende Glaspille. */
 @Composable
-private fun BottomNav(selected: Tab?, onSelect: (Tab) -> Unit) {
+private fun BottomNav(selected: Tab?, onSelect: (Tab) -> Unit, haze: HazeState, modifier: Modifier = Modifier) {
     val c = colors()
-    Column(Modifier.fillMaxWidth().background(c.nav)) {
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.border))
+    val shape = RoundedCornerShape(32.dp)
+    Box(
+        modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+    ) {
         BoxWithConstraints(
             Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 4.dp, end = 4.dp, top = 0.dp, bottom = 6.dp)
+                .clip(shape)
+                .hazeEffect(haze, style = HazeStyle(
+                    backgroundColor = c.bg,
+                    tint = HazeTint(if (c.isDark) Color(0xC7141416) else Color(0xD9F7F7FA)),
+                    blurRadius = 24.dp,
+                    noiseFactor = 0f,
+                ))
+                .glass(shape)
+                .padding(5.dp)
         ) {
             val itemWidth = maxWidth / Tab.entries.size
             val x by animateDpAsState(itemWidth * (selected?.ordinal ?: 0), spring(dampingRatio = 0.7f, stiffness = 380f), label = "reiter")
             val pill by animateFloatAsState(if (selected != null) 1f else 0f, label = "pille")
-            // Eigener Touch: leuchtender Strich oben am gewählten Reiter
-            Box(Modifier.offset(x = x).width(itemWidth).height(24.dp), contentAlignment = Alignment.TopCenter) {
-                val glow = c.glow
-                Box(
-                    Modifier.width(64.dp).height(28.dp)
-                        .graphicsLayer { alpha = pill }
-                        .drawBehind {
-                            drawRect(Brush.radialGradient(
-                                listOf(glow.copy(alpha = 0.28f), Color.Transparent),
-                                center = Offset(size.width / 2, 0f), radius = size.width / 2,
-                            ))
-                        }
-                )
-                Box(
-                    Modifier.width(28.dp).height(3.dp)
-                        .graphicsLayer { alpha = pill; scaleX = pill }
-                        .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
-                        .background(c.glow)
-                )
-            }
+            // Gewählter Reiter: helle Glaspille, die mitgleitet
+            Box(
+                Modifier.offset(x = x).width(itemWidth).height(58.dp)
+                    .graphicsLayer { alpha = pill }
+                    .glass(RoundedCornerShape(27.dp), strong = true)
+            )
             Row(Modifier.fillMaxWidth()) {
                 Tab.entries.forEach { t ->
                     val on = t == selected
                     val color by animateColorAsState(if (on) c.accent else c.muted, tween(250), label = "farbe")
                     val scale by animateFloatAsState(if (on) 1.08f else 1f, spring(dampingRatio = 0.5f, stiffness = 520f), label = "symbol")
                     Column(
-                        Modifier.weight(1f).height(58.dp).padding(top = 6.dp)
+                        Modifier.weight(1f).height(58.dp)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onSelect(t) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
@@ -428,7 +440,6 @@ private fun BottomNav(selected: Tab?, onSelect: (Tab) -> Unit) {
                             t.icon, contentDescription = null, tint = color,
                             modifier = Modifier.size(22.dp).graphicsLayer { scaleX = scale; scaleY = scale },
                         )
-                        // 6 Reiter: kleinere Schrift, damit „Rechnungen“ auf ein iPhone passt
                         Text(
                             t.label, color = color, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,

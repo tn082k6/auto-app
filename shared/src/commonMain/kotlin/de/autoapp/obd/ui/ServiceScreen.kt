@@ -120,7 +120,7 @@ fun ServiceScreen(data: AppData, store: AppStore, obd: ObdUiState, onReadDtcs: (
             }
             Text("Fehlercodes werden nur gelesen, nie gelöscht.", color = c.muted, fontSize = 12.sp, lineHeight = 16.sp)
             Text(
-                "Service-Intervall liefert dein Golf (2013) nicht zuverlässig – trag ihn unten selbst ein.",
+                "Den Service-Termin melden die meisten Autos nicht über OBD – trag ihn unten als Erinnerung ein.",
                 color = c.muted, fontSize = 12.sp, lineHeight = 16.sp,
             )
         }
