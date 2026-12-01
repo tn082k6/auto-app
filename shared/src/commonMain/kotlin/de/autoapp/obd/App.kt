@@ -186,6 +186,14 @@ private fun AppContent(store: AppStore) {
     LaunchedEffect(obd, store) {
         obd.events.collect { ev ->
             withBackgroundTime("Fahrzeugdaten speichern") {
+                // Mehrere Autos: Daten gehören zu dem Auto, dessen Fahrgestellnummer der Adapter meldet
+                val vin = when (ev) {
+                    is ObdEvent.Snapshot -> ev.status.vin
+                    is ObdEvent.Parked -> ev.status.vin
+                    is ObdEvent.TripStart -> ev.status.vin
+                    else -> null
+                }
+                vin?.let { de.autoapp.obd.data.Garage.carWithVin(store.data.value, it) }?.let { store.switchCar(it) }
                 val before = store.data.value
                 val nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
                 fun send(n: Notices.Notice?) = n?.also { notifier.notify(it.id, it.title, it.body) }

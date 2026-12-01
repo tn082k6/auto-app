@@ -133,7 +133,7 @@ compose.desktop {
             // Msi/Exe muss auf einem Windows-PC gebaut werden, Dmg auf dem Mac.
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg)
             packageName = "AutoApp OBD"
-            packageVersion = "1.3.4"
+            packageVersion = "1.3.5"
             macOS { iconFile.set(project.file("icons/AutoApp.icns")) }
             windows {
                 iconFile.set(project.file("icons/AutoApp.ico"))

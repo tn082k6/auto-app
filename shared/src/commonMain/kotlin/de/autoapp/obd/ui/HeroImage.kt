@@ -49,16 +49,19 @@ const val HERO_IMAGE_PROMPT =
 
 /** Das gewählte Bild, unten ausgerichtet (das Auto „steht“ auf dem Leuchten). */
 @Composable
-fun HeroPicture(data: AppData, store: AppStore, modifier: Modifier = Modifier) {
-    val photo = data.heroPhoto
+fun HeroPicture(data: AppData, store: AppStore, modifier: Modifier = Modifier) = HeroPicture(data.heroImage, data.heroPhoto, store, modifier)
+
+/** Bild eines beliebigen Autos aus der Garage. */
+@Composable
+fun HeroPicture(heroImage: String, photo: de.autoapp.obd.data.Attachment?, store: AppStore, modifier: Modifier = Modifier) {
     when {
-        data.heroImage == "own" && photo != null -> {
+        heroImage == "own" && photo != null -> {
             val bitmap = rememberAttachmentBitmap(store.attachments, photo)
             if (bitmap != null) {
                 Image(bitmap, "Mein Auto", modifier.fillMaxSize(), alignment = Alignment.BottomCenter, contentScale = ContentScale.Fit)
             }
         }
-        data.heroImage == "golf" ->
+        heroImage == "golf" ->
             Image(painterResource(Res.drawable.golf), "Golf 7", modifier.fillMaxSize(), alignment = Alignment.BottomCenter, contentScale = ContentScale.Fit)
         else -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Image(

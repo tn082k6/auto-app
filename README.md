@@ -6,7 +6,7 @@ Dazu kommen Tankbuch, Serviceheft, Rechnungen, ABE-Papiere, Parkplatz und ein Ab
 
 > `CLAUDE_4.md` schlägt Flutter vor. Entschieden wurde für Kotlin Multiplatform. Dieses README beschreibt den aktuellen Stand.
 
-**Aktuelle Version:** 1.3.4 ([Releases](https://github.com/tn082k6/auto-app/releases))
+**Aktuelle Version:** 1.3.5 ([Releases](https://github.com/tn082k6/auto-app/releases))
 
 ### 📱 Android: [App herunterladen (AutoApp-android.apk)](https://github.com/tn082k6/auto-app/releases/latest/download/AutoApp-android.apk)
 
@@ -51,6 +51,9 @@ installieren darf: erlauben. Der Link zeigt immer auf die neueste Version.
   zeigt, welche Papiere ins Auto gehören
 
 **Sonst**
+- **Mehrere Autos:** auf der Startseite über das Autobild wischen; letzte Seite „+“ legt ein neues an. Jedes Auto hat
+  eigenen Tank, Parkplatz, Fahrtenbuch, Service, Rechnungen, ABEs und Bild. Meldet der Adapter die Fahrgestellnummer
+  eines anderen Autos, wechselt die App von selbst. Verwalten/Löschen: Einstellungen → Meine Autos.
 - **Parkplatz-Karte:** iPhone mit Apple Karten, sonst OpenStreetMap; Vorschau antippen = Vollbild; „Route“ öffnet die Karten-App
 - **Kalender** in allen Datumsfeldern (Symbol rechts im Feld), Eintippen geht weiterhin
 - **Konto & Abgleich** (Supabase): alle Geräte haben denselben Stand, inklusive Scans

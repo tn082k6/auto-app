@@ -1,5 +1,8 @@
 package de.autoapp.obd.ui
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,6 +24,8 @@ fun SettingsScreen(data: AppData, store: AppStore, onBack: () -> Unit, onOpenAda
     var editOdo by remember { mutableStateOf(false) }
     var editFuel by remember { mutableStateOf(false) }
     var editCar by remember { mutableStateOf(false) }
+    var addCar by remember { mutableStateOf(false) }
+    var confirmRemoveCar by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val storageProblem by store.storageProblem.collectAsState()
 
@@ -52,6 +57,26 @@ fun SettingsScreen(data: AppData, store: AppStore, onBack: () -> Unit, onOpenAda
                 trailingText = data.fuelLiters?.let { "${it.de(0)} von ${data.profile.tankCapacityL.de(0)} l" } ?: "eintragen",
                 onClick = { editFuel = true },
             )
+        }
+
+        // Garage: alle Autos, wählen, hinzufügen, löschen
+        AppCard(spacing = 6.dp) {
+            Label("Meine Autos")
+            val cars = de.autoapp.obd.data.Garage.list(data)
+            cars.forEachIndexed { i, car ->
+                if (i > 0) CardDivider()
+                ListRow(
+                    car.name, car.model.ifBlank { null },
+                    trailingText = if (car.active) "gewählt" else if (cars.size > 1) "wählen" else null,
+                    trailingColor = if (car.active) c.ok else c.accent,
+                    onClick = if (car.active) null else ({ store.switchCar(car.id) }),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("Auto hinzufügen", onClick = { addCar = true }, primary = false, modifier = Modifier.weight(1f))
+                if (cars.size > 1) PillButton("Gewähltes löschen", onClick = { confirmRemoveCar = true }, primary = false, modifier = Modifier.weight(1f))
+            }
+            Text("Wechseln geht auch auf der Startseite: über das Autobild wischen.", color = c.muted, fontSize = 12.sp)
         }
 
         AppCard(spacing = 4.dp) {
@@ -146,6 +171,17 @@ fun SettingsScreen(data: AppData, store: AppStore, onBack: () -> Unit, onOpenAda
             AppTextField(name, { name = it.take(30) }, "Name, z. B. Mein Golf")
             AppTextField(model, { model = it.take(40) }, "Modell, z. B. Golf 7 2.0 TDI")
             AppTextField(tank, { tank = it }, "Tankgröße in Litern", keyboardType = KeyboardType.Decimal)
+        }
+    }
+    if (addCar) AddCarDialog(onDismiss = { addCar = false }) { store.addCar(it) }
+    if (confirmRemoveCar) {
+        FormDialog("„${data.profile.name}“ löschen?", confirmText = "Endgültig löschen", onDismiss = { confirmRemoveCar = false },
+            onConfirm = { store.removeCar(data.carId); true }) {
+            Text(
+                "Tankbuch, Parkplatz, Fahrtenbuch, Service, Rechnungen und ABEs dieses Autos werden gelöscht – " +
+                    "auch auf deinen anderen Geräten. Die anderen Autos bleiben.",
+                color = c.muted, fontSize = 14.sp, lineHeight = 20.sp,
+            )
         }
     }
     if (confirmClear) {

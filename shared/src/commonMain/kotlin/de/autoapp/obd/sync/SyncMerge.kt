@@ -1,6 +1,7 @@
 package de.autoapp.obd.sync
 
 import de.autoapp.obd.data.AppData
+import de.autoapp.obd.data.Garage
 import de.autoapp.obd.data.Invoices
 import de.autoapp.obd.data.Parts
 
@@ -10,7 +11,32 @@ import de.autoapp.obd.data.Parts
  * Profil, Kilometerstand, Tankerkönig-Schlüssel: der neuere Stand. Parkplatz: der jüngste. Hell/Dunkel bleibt pro Gerät.
  */
 object SyncMerge {
+    /**
+     * Mehrere Autos: jedes Auto (nach Kennung) einzeln zusammenführen, gelöschte Autos weglassen.
+     * Gewählt bleibt das Auto, das auf diesem Gerät gewählt ist.
+     */
     fun merge(local: AppData, remote: AppData): AppData {
+        val deleted = (local.deleted + remote.deleted + (local.cars + remote.cars).flatMap { it.data.deleted }).distinct()
+        val goneCars = deleted.filter { it.startsWith("car:") }.mapNotNull { it.removePrefix("car:").toLongOrNull() }.toSet()
+        val l = Garage.all(local)
+        val r = Garage.all(remote)
+        val ids = (l.keys + r.keys) - goneCars
+        if (ids.isEmpty()) return mergeCar(local.copy(cars = emptyList()), remote.copy(cars = emptyList()))
+        val merged = ids.associateWith { id ->
+            val a = l[id]
+            val b = r[id]
+            when {
+                a == null -> b!!.copy(deleted = deleted)
+                b == null -> a.copy(deleted = deleted)
+                else -> mergeCar(a.copy(deleted = deleted), b.copy(deleted = deleted))
+            }
+        }
+        val active = merged[local.carId] ?: merged.getValue(merged.keys.min())
+        return Garage.assemble(merged, local.carId, active.copy(darkMode = local.darkMode, notifyEnabled = local.notifyEnabled), 0)
+    }
+
+    /** Ein Auto: zwei Stände desselben Autos zusammenführen. */
+    private fun mergeCar(local: AppData, remote: AppData): AppData {
         val deleted = (local.deleted + remote.deleted).distinct()
         val gone = deleted.toHashSet()
 
@@ -47,7 +73,7 @@ object SyncMerge {
 
     /** Alle Dateien, auf die Rechnungen und Anbauteile verweisen. */
     fun referencedFiles(d: AppData): Set<String> =
-        (d.invoices.flatMap { it.files } + d.parts.flatMap { it.files }).map { it.file }.toSet()
+        Garage.all(d).values.flatMap { c -> c.invoices.flatMap { it.files } + c.parts.flatMap { it.files } }.map { it.file }.toSet()
 
     /** Dateien, die irgendwo gelöscht wurden. */
     fun deletedFiles(d: AppData): Set<String> =

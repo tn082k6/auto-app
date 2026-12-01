@@ -1,5 +1,10 @@
 package de.autoapp.obd.ui
 
+import de.autoapp.obd.data.Garage
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.animation.core.Animatable
@@ -102,59 +107,76 @@ fun StartScreen(
                 .border(1.dp, c.accent.copy(alpha = 0.35f), stageShape)
                 .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(greeting().uppercase(), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                    Text(data.profile.name, color = c.text, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
-                    Text(data.profile.model + if (data.isSample) " · Beispielwerte" else "", color = c.muted, fontSize = 15.sp, lineHeight = 20.sp)
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(greeting().uppercase(), color = c.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+                    modifier = Modifier.weight(1f))
                 IconCircleButton(AppIcons.Settings, "Einstellungen", onOpenSettings)
             }
-            // Live-Status direkt sichtbar: verbunden (grün, pulsiert) oder letzter Stand
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                val dotAlpha by breathing(if (live) 0.35f else 1f, 1f, if (live) 900 else 3200)
-                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background((if (live) c.ok else c.muted).copy(alpha = dotAlpha)))
-                Text(
-                    when {
-                        live && obd.ecuOnline && oilCold(obd, data) != null -> "  Zündung an · Öl noch kalt (${oilCold(obd, data)} °C) – schonend fahren"
-                        live && obd.ecuOnline -> "  Live verbunden · Zündung an"
-                        live -> "  Adapter verbunden"
-                        data.vehicle != null -> "  Zuletzt gesehen ${ageText(data.vehicle.time)}"
-                        else -> "  Noch nicht verbunden"
-                    },
-                    color = if (live) c.text else c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                )
+            // Mehrere Autos: über das Bild wischen wechselt das Auto, die letzte Seite legt ein neues an
+            val cars = Garage.list(data)
+            val pager = rememberPagerState(initialPage = cars.indexOfFirst { it.active }.coerceAtLeast(0)) { cars.size + 1 }
+            var adding by remember { mutableStateOf(false) }
+            LaunchedEffect(pager, cars.map { it.id }) {
+                snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+                    cars.getOrNull(page)?.takeIf { !it.active }?.let { store.switchCar(it.id) }
+                }
             }
-
-            // Das Auto frei auf der Bühne, darunter ein Leuchten
-            Box(
-                Modifier.fillMaxWidth().height(220.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                // Leuchten unter dem Auto: ruhig, atmet stärker, solange der Adapter verbunden ist
-                val glow by breathing(if (live) 0.28f else 0.14f, if (live) 0.65f else 0.24f, if (live) 1600 else 3200)
-                val glowColor = c.glow
-                Box(Modifier.matchParentSize().drawBehind {
-                    val w = size.width
-                    val h = size.height
-                    drawOval(
-                        Brush.radialGradient(listOf(glowColor.copy(alpha = glow), Color.Transparent), center = Offset(w / 2, h * 0.86f), radius = w * 0.46f),
-                        topLeft = Offset(w * 0.04f, h * 0.62f), size = Size(w * 0.92f, h * 0.44f),
-                    )
-                })
-                // Das Auto fährt beim Öffnen herein
-                val drive = remember { Animatable(0f) }
-                LaunchedEffect(Unit) { drive.animateTo(1f, tween(1200, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) }
-                HeroPicture(
-                    data, store,
-                    Modifier.fillMaxSize()
-                        .graphicsLayer {
-                            translationX = (1f - drive.value) * -size.width * 0.75f
-                            alpha = (drive.value * 1.8f).coerceAtMost(1f)
-                        }
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                )
+            LaunchedEffect(data.carId, cars.size) {
+                val i = Garage.list(data).indexOfFirst { it.active }
+                if (i >= 0 && pager.currentPage != i && !pager.isScrollInProgress) pager.animateScrollToPage(i)
             }
+            HorizontalPager(pager, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { page ->
+                val car = cars.getOrNull(page)
+                if (car == null) {
+                    AddCarPage { adding = true }
+                } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(car.name, color = c.text, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp,
+                        maxLines = 1)
+                    Text(car.model + if (data.isSample && car.active) " · Beispielwerte" else "", color = c.muted, fontSize = 15.sp, lineHeight = 20.sp)
+                    // Live-Status direkt sichtbar: verbunden (grün, pulsiert) oder letzter Stand
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val dotAlpha by breathing(if (live) 0.35f else 1f, 1f, if (live) 900 else 3200)
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background((if (live) c.ok else c.muted).copy(alpha = dotAlpha)))
+                        Text(
+                            when {
+                                !car.active -> "  Wird gewählt …"
+                                live && obd.ecuOnline && oilCold(obd, data) != null -> "  Zündung an · Öl noch kalt (${oilCold(obd, data)} °C) – schonend fahren"
+                                live && obd.ecuOnline -> "  Live verbunden · Zündung an"
+                                live -> "  Adapter verbunden"
+                                data.vehicle != null -> "  Zuletzt gesehen ${ageText(data.vehicle.time)}"
+                                else -> "  Noch nicht verbunden"
+                            },
+                            color = if (live) c.text else c.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    // Das Auto frei auf der Bühne, darunter ein Leuchten
+                    Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.BottomCenter) {
+                        val glow by breathing(if (live) 0.28f else 0.14f, if (live) 0.65f else 0.24f, if (live) 1600 else 3200)
+                        val glowColor = c.glow
+                        Box(Modifier.matchParentSize().drawBehind {
+                            val w = size.width
+                            val h = size.height
+                            drawOval(
+                                Brush.radialGradient(listOf(glowColor.copy(alpha = glow), Color.Transparent), center = Offset(w / 2, h * 0.86f), radius = w * 0.46f),
+                                topLeft = Offset(w * 0.04f, h * 0.62f), size = Size(w * 0.92f, h * 0.44f),
+                            )
+                        })
+                        HeroPicture(car.heroImage, car.heroPhoto, store, Modifier.fillMaxSize().padding(4.dp))
+                    }
+                }
+            }
+            // Punkte: welches Auto, „+“ für ein neues
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                repeat(cars.size + 1) { i ->
+                    val on = pager.currentPage == i
+                    if (i == cars.size) Text("+", color = if (on) c.accent else c.muted, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 4.dp))
+                    else Box(Modifier.padding(horizontal = 3.dp).size(if (on) 8.dp else 6.dp).clip(RoundedCornerShape(4.dp))
+                        .background(if (on) c.accent else c.muted.copy(alpha = 0.5f)))
+                }
+            }
+            if (adding) AddCarDialog(onDismiss = { adding = false }) { profile -> store.addCar(profile); adding = false }
         }
 
         // 3. Kilometerstand und Reichweite

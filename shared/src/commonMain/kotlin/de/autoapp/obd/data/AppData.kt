@@ -189,7 +189,15 @@ data class AppData(
     val settingsUpdatedAt: Long = 0,
     /** Letzter vom Adapter gelesener Zustand (Tank, Batterie, Fehler …). */
     val vehicle: VehicleStatus? = null,
+    /** Kennung des gerade gewählten Autos (mehrere Autos: siehe [cars]). */
+    val carId: Long = 1,
+    /** Die anderen Autos in der Garage – jeweils mit allen eigenen Daten. */
+    val cars: List<GarageCar> = emptyList(),
 )
+
+/** Ein nicht gewähltes Auto: kompletter Stand (ohne eigene Garage), [updatedAt] für den Abgleich. */
+@Serializable
+data class GarageCar(val id: Long, val data: AppData, val updatedAt: Long = 0)
 
 fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 fun now(): LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -459,6 +467,19 @@ class AppStore(
     }
 
     /** Entfernt alle Beispielwerte, behält Einstellungen sowie eigene Rechnungen und Anbauteile. */
+    // ---------- Mehrere Autos ----------
+
+    fun switchCar(id: Long) = _data.update { Garage.switchTo(it, id, stamp()) }
+
+    /** Neues Auto anlegen und wählen. Liefert seine Kennung. */
+    fun addCar(profile: CarProfile): Long {
+        val id = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        _data.update { Garage.add(it, profile, id, stamp()) }
+        return id
+    }
+
+    fun removeCar(id: Long) = _data.update { Garage.remove(it, id, stamp()) }
+
     /** Einführung fertig: Auto übernehmen, auf Wunsch die Beispielwerte gleich entfernen. */
     fun finishOnboarding(profile: CarProfile, keepSamples: Boolean) {
         _data.update { it.copy(profile = profile, onboardingDone = true, settingsUpdatedAt = stamp()) }
@@ -470,7 +491,7 @@ class AppStore(
             profile = it.profile, darkMode = it.darkMode, heroImage = it.heroImage, heroPhoto = it.heroPhoto, tankerkoenigKey = it.tankerkoenigKey, isSample = false,
             onboardingDone = it.onboardingDone,
             invoices = it.invoices, parts = it.parts, deleted = it.deleted, settingsUpdatedAt = it.settingsUpdatedAt,
-            vehicle = it.vehicle,
+            vehicle = it.vehicle, carId = it.carId, cars = it.cars,
         )
     }
 

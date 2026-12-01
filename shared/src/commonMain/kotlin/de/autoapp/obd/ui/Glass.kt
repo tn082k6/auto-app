@@ -26,17 +26,17 @@ val LocalBottomInset = compositionLocalOf { 0.dp }
 
 /** Glasfläche: Verlauf von hell (oben) nach etwas dunkler, Lichtkante als Verlaufsrahmen. [strong] = deckender (Leiste, gewählte Optionen). */
 @Composable
-fun Modifier.glass(shape: Shape, strong: Boolean = false, edge: Dp = 1.dp): Modifier {
+fun Modifier.glass(shape: Shape, strong: Boolean = false, edge: Dp = 0.75.dp): Modifier {
     val c = colors()
     val fill = if (c.isDark) {
-        if (strong) listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.10f))
-        else listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.05f))
+        if (strong) listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f))
+        else listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.05f))
     } else {
         if (strong) listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.78f))
         else listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.58f))
     }
-    val rim = if (c.isDark) listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))
-    else listOf(Color.White, Color.White.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.06f))
+    val rim = if (c.isDark) listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.08f))
+    else listOf(Color.White, Color.White.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.05f))
     return this
         .clip(shape)
         .background(Brush.verticalGradient(fill), shape)
@@ -48,7 +48,7 @@ fun Modifier.gloss(): Modifier = drawWithContent {
     drawContent()
     drawRect(
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.06f), Color.Transparent),
+            listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.03f), Color.Transparent),
             endY = size.height * 0.6f,
         ),
     )
@@ -58,7 +58,7 @@ fun Modifier.gloss(): Modifier = drawWithContent {
 @Composable
 fun GlassBackground(modifier: Modifier = Modifier) {
     val c = colors()
-    val a = if (c.isDark) 1f else 0.55f
+    val a = if (c.isDark) 0.55f else 0.35f
     Canvas(modifier.fillMaxSize().background(c.bg)) {
         val w = size.width
         val h = size.height
