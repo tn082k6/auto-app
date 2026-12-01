@@ -3,6 +3,14 @@ package de.autoapp.obd.ui
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,110 +37,117 @@ fun SettingsScreen(data: AppData, store: AppStore, onBack: () -> Unit, onOpenAda
     var confirmClear by remember { mutableStateOf(false) }
     val storageProblem by store.storageProblem.collectAsState()
 
+    var section by remember { mutableStateOf(0) }
     ScreenColumn {
         ScreenHeader("Einstellungen", onBack = onBack)
+        // Drei Bereiche: was zum gewählten Auto gehört, was für die ganze App gilt, und das Konto
+        SegmentedControl(listOf("Auto", "App", "Konto"), section, { section = it })
 
-        AppCard(spacing = 6.dp) {
-            Label("Mein Auto")
-            ListRow(
-                data.profile.name, data.profile.model.ifBlank { "Modell eintragen" },
-                trailingText = "ändern", onClick = { editCar = true },
-            )
-            CardDivider()
-            Text("Kraftstoff", color = c.muted, fontSize = 12.sp)
-            val fuels = listOf("Diesel", "Super E5", "Super E10")
-            SegmentedControl(
-                fuels, fuels.indexOfFirst { data.profile.fuelType.contains(it.removePrefix("Super "), true) }.coerceAtLeast(0),
-                { store.setProfile(data.profile.copy(fuelType = fuels[it])) },
-            )
-            CardDivider()
-            ListRow(
-                "Kilometerstand", "Nur nötig, wenn das Auto ihn nicht selbst meldet",
-                trailingText = data.odometerKm?.let { "${it.de()} km" } ?: "eintragen",
-                onClick = { editOdo = true },
-            )
-            CardDivider()
-            ListRow(
-                "Tankinhalt", "Wird mit Adapter automatisch gelesen",
-                trailingText = data.fuelLiters?.let { "${it.de(0)} von ${data.profile.tankCapacityL.de(0)} l" } ?: "eintragen",
-                onClick = { editFuel = true },
-            )
-        }
+        when (section) {
+            0 -> {
+                // Welches Auto wird bearbeitet? Direkt hier wechseln oder ein neues anlegen
+                val cars = de.autoapp.obd.data.Garage.list(data)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    cars.forEach { car ->
+                        CarChip(car.name, car.active) { if (!car.active) store.switchCar(car.id) }
+                    }
+                    CarChip("+ Auto", false) { addCar = true }
+                }
+                Text("Alles hier gilt nur für „${data.profile.name}“.", color = c.muted, fontSize = 12.sp)
 
-        // Garage: alle Autos, wählen, hinzufügen, löschen
-        AppCard(spacing = 6.dp) {
-            Label("Meine Autos")
-            val cars = de.autoapp.obd.data.Garage.list(data)
-            cars.forEachIndexed { i, car ->
-                if (i > 0) CardDivider()
-                ListRow(
-                    car.name, car.model.ifBlank { null },
-                    trailingText = if (car.active) "gewählt" else if (cars.size > 1) "wählen" else null,
-                    trailingColor = if (car.active) c.ok else c.accent,
-                    onClick = if (car.active) null else ({ store.switchCar(car.id) }),
+                AppCard(spacing = 6.dp) {
+                    Label("Fahrzeug")
+                    ListRow(
+                        data.profile.name, data.profile.model.ifBlank { "Modell eintragen" },
+                        trailingText = "ändern", onClick = { editCar = true },
+                    )
+                    CardDivider()
+                    Text("Kraftstoff", color = c.muted, fontSize = 12.sp)
+                    val fuels = listOf("Diesel", "Super E5", "Super E10")
+                    SegmentedControl(
+                        fuels, fuels.indexOfFirst { data.profile.fuelType.contains(it.removePrefix("Super "), true) }.coerceAtLeast(0),
+                        { store.setProfile(data.profile.copy(fuelType = fuels[it])) },
+                    )
+                    CardDivider()
+                    ListRow(
+                        "Kilometerstand", "Nur nötig, wenn das Auto ihn nicht selbst meldet",
+                        trailingText = data.odometerKm?.let { "${it.de()} km" } ?: "eintragen",
+                        onClick = { editOdo = true },
+                    )
+                    CardDivider()
+                    ListRow(
+                        "Tankinhalt", "Wird mit Adapter automatisch gelesen",
+                        trailingText = data.fuelLiters?.let { "${it.de(0)} von ${data.profile.tankCapacityL.de(0)} l" } ?: "eintragen",
+                        onClick = { editFuel = true },
+                    )
+                }
+
+                AppCard(spacing = 6.dp) {
+                    Label("OBD2-Adapter")
+                    ListRow("Adapter verbinden", "Bluetooth- oder WLAN-Adapter, Live-Werte, Fehlercodes", onClick = onOpenAdapter) {
+                        androidx.compose.material3.Icon(AppIcons.ChevronRight, null, tint = c.muted)
+                    }
+                    CardDivider()
+                    Text("Hersteller (für Zusatzwerte wie Tank in Litern)", color = c.muted, fontSize = 12.sp)
+                    val profile = de.autoapp.obd.BrandProfile.of(data.profile.brand)
+                    SegmentedControl(
+                        de.autoapp.obd.BrandProfile.entries.map { it.label },
+                        de.autoapp.obd.BrandProfile.entries.indexOf(profile),
+                        { store.setBrand(de.autoapp.obd.BrandProfile.entries[it].key) },
+                    )
+                    Text(
+                        de.autoapp.obd.VehicleProfiles.describe(profile, data.vehicle?.vin),
+                        color = c.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
+                }
+
+                HeroImageSettings(data, store)
+
+                if (data.isSample) {
+                    AppCard {
+                        Label("Beispieldaten")
+                        Text("Tankungen, Serviceheft, Erinnerungen und Parkplatz sind Beispielwerte.", color = c.muted, fontSize = 13.sp)
+                        PillButton("Beispieldaten entfernen", onClick = { confirmClear = true }, primary = false)
+                    }
+                }
+
+                if (cars.size > 1) {
+                    PillButton("„${data.profile.name}“ löschen", onClick = { confirmRemoveCar = true }, primary = false,
+                        modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            1 -> {
+                AppCard(spacing = 4.dp) {
+                    Label("Darstellung")
+                    SegmentedControl(listOf("Dunkel", "Hell"), if (data.darkMode) 0 else 1, { store.setDarkMode(it == 0) })
+                }
+                AppCard(spacing = 6.dp) {
+                    Label("Mitteilungen")
+                    SwitchRow(
+                        "Mitteilungen aufs Handy",
+                        "Selten: nach dem Abstellen (Ort, km, Tank), beim Tanken, bei knapper Reichweite",
+                        data.notifyEnabled, { store.setNotifyEnabled(it) },
+                    )
+                }
+                UpdateCard()
+                storageProblem?.let { Text(it, color = c.bad, fontSize = 13.sp, lineHeight = 18.sp) }
+                Text(
+                    "Gilt für alle Autos. Die App liest nur – sie sendet keine Schreib-, Codier- oder Löschbefehle ans Auto. " +
+                        "Deine Daten bleiben auf diesem Gerät – und mit Konto zusätzlich in deinem Konto.",
+                    color = c.muted, fontSize = 12.sp, lineHeight = 17.sp,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Auto hinzufügen", onClick = { addCar = true }, primary = false, modifier = Modifier.weight(1f))
-                if (cars.size > 1) PillButton("Gewähltes löschen", onClick = { confirmRemoveCar = true }, primary = false, modifier = Modifier.weight(1f))
-            }
-            Text("Wechseln geht auch auf der Startseite: über das Autobild wischen.", color = c.muted, fontSize = 12.sp)
-        }
 
-        AppCard(spacing = 4.dp) {
-            Label("Darstellung")
-            SegmentedControl(listOf("Dunkel", "Hell"), if (data.darkMode) 0 else 1, { store.setDarkMode(it == 0) })
-        }
-
-        HeroImageSettings(data, store)
-
-        AppCard(spacing = 6.dp) {
-            Label("Mitteilungen")
-            SwitchRow(
-                "Mitteilungen aufs Handy",
-                "Selten: nach dem Abstellen (Ort, km, Tank), beim Tanken, bei knapper Reichweite",
-                data.notifyEnabled, { store.setNotifyEnabled(it) },
-            )
-        }
-
-        AppCard(spacing = 6.dp) {
-            Label("OBD2-Adapter")
-            ListRow("Adapter verbinden", "Bluetooth- oder WLAN-Adapter, Live-Werte, Fehlercodes", onClick = onOpenAdapter) {
-                androidx.compose.material3.Icon(AppIcons.ChevronRight, null, tint = c.muted)
-            }
-            CardDivider()
-            Text("Hersteller (für Zusatzwerte wie Tank in Litern)", color = c.muted, fontSize = 12.sp)
-            val profile = de.autoapp.obd.BrandProfile.of(data.profile.brand)
-            SegmentedControl(
-                de.autoapp.obd.BrandProfile.entries.map { it.label },
-                de.autoapp.obd.BrandProfile.entries.indexOf(profile),
-                { store.setBrand(de.autoapp.obd.BrandProfile.entries[it].key) },
-            )
-            Text(
-                de.autoapp.obd.VehicleProfiles.describe(profile, data.vehicle?.vin),
-                color = c.muted, fontSize = 12.sp, lineHeight = 17.sp,
-            )
-        }
-
-        if (data.isSample) {
-            AppCard {
-                Label("Beispieldaten")
-                Text("Tankungen, Serviceheft, Erinnerungen und Parkplatz sind Beispielwerte.", color = c.muted, fontSize = 13.sp)
-                PillButton("Beispieldaten entfernen", onClick = { confirmClear = true }, primary = false)
+            else -> {
+                AccountCard(store.sync)
+                Text("Mit Konto haben alle deine Geräte dieselben Autos und Daten.", color = c.muted, fontSize = 12.sp, lineHeight = 17.sp)
             }
         }
-
-        AccountCard(store.sync)
-
-        UpdateCard()
-
-        storageProblem?.let { Text(it, color = c.bad, fontSize = 13.sp, lineHeight = 18.sp) }
-
-        Text(
-            "Die App liest nur. Sie sendet keine Schreib-, Codier- oder Löschbefehle ans Auto. " +
-                "Deine Daten bleiben auf diesem Gerät – und mit Konto zusätzlich in deinem Konto.",
-            color = c.muted, fontSize = 12.sp, lineHeight = 17.sp,
-        )
     }
 
     if (editOdo) {
@@ -191,3 +206,18 @@ fun SettingsScreen(data: AppData, store: AppStore, onBack: () -> Unit, onOpenAda
     }
 }
 
+
+/** Auto-Auswahl als Glas-Pille. */
+@Composable
+private fun CarChip(text: String, on: Boolean, onClick: () -> Unit) {
+    val c = colors()
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    Text(
+        text, color = if (on) c.onAccent else c.text, fontSize = 14.sp,
+        fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+        modifier = Modifier
+            .then(if (on) Modifier.clip(shape).background(c.accent).gloss() else Modifier.glass(shape))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
