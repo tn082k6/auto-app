@@ -176,6 +176,8 @@ data class AppData(
     val heroPhoto: Attachment? = null,
     /** true, solange die Beispieldaten nicht entfernt wurden. */
     val isSample: Boolean = false,
+    /** Einführung beim ersten Start erledigt (nur für neue Nutzer, die mit Beispieldaten starten). */
+    val onboardingDone: Boolean = false,
     val tankerkoenigKey: String = "",
     /** Eingescannte Rechnungen (Reiter „Rechnungen“). */
     val invoices: List<Invoice> = emptyList(),
@@ -457,9 +459,16 @@ class AppStore(
     }
 
     /** Entfernt alle Beispielwerte, behält Einstellungen sowie eigene Rechnungen und Anbauteile. */
+    /** Einführung fertig: Auto übernehmen, auf Wunsch die Beispielwerte gleich entfernen. */
+    fun finishOnboarding(profile: CarProfile, keepSamples: Boolean) {
+        _data.update { it.copy(profile = profile, onboardingDone = true, settingsUpdatedAt = stamp()) }
+        if (!keepSamples && _data.value.isSample) clearSampleData()
+    }
+
     fun clearSampleData() = _data.update {
         AppData(
             profile = it.profile, darkMode = it.darkMode, heroImage = it.heroImage, heroPhoto = it.heroPhoto, tankerkoenigKey = it.tankerkoenigKey, isSample = false,
+            onboardingDone = it.onboardingDone,
             invoices = it.invoices, parts = it.parts, deleted = it.deleted, settingsUpdatedAt = it.settingsUpdatedAt,
             vehicle = it.vehicle,
         )

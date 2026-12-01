@@ -70,14 +70,21 @@ fun AdapterScreen(controller: ObdController, state: ObdUiState, onBack: () -> Un
             .padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ScreenHeader("Adapter & Diagnose", "OBD2 · nur lesend", onBack = onBack)
+        ScreenHeader("Adapter", "Verbinden, Live-Werte, Fehlercodes · liest nur", onBack = onBack)
         ConnectionCard(state, controller)
         state.remembered?.let { CarAdapterCard(it, state, controller) }
         if (state.conn == ConnState.CONNECTED) {
             LiveCard(state, controller)
             DiagnosisCard(state, controller)
         }
-        ConsoleCard(state, controller)
+        // Konsole und Kennungstests nur auf Wunsch – für normale Nutzer nicht nötig
+        var expert by remember { mutableStateOf(false) }
+        Text(
+            if (expert) "Für Profis ausblenden ▲" else "Für Profis: Konsole und Kennungstests ▼",
+            color = C.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable { expert = !expert }.padding(vertical = 6.dp),
+        )
+        if (expert) ConsoleCard(state, controller)
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -110,7 +117,8 @@ private fun ConnectionCard(state: ObdUiState, c: ObdController) {
     var port by remember { mutableStateOf("35000") }
     var showWifi by remember { mutableStateOf(false) }
 
-    ObdCard("Adapter", trailing = {
+    var showOthers by remember { mutableStateOf(false) }
+    ObdCard("Verbindung", trailing = {
         val (color, label) = when (state.conn) {
             ConnState.IDLE -> C.muted to "getrennt"
             ConnState.WAITING -> C.accent to "wartet auf Adapter"
@@ -133,7 +141,7 @@ private fun ConnectionCard(state: ObdUiState, c: ObdController) {
             OutlinedButton(onClick = c::disconnect) { Text("Nicht mehr warten", color = C.text) }
         } else if (state.conn == ConnState.CONNECTED || state.conn == ConnState.CONNECTING) {
             Text(state.adapterLabel, color = C.text)
-            if (state.elmVersion.isNotEmpty()) Text("${state.elmVersion} · ${state.protocol}", color = C.muted, fontSize = 13.sp)
+            if (state.elmVersion.isNotEmpty()) Text("${state.elmVersion} · ${state.protocol}", color = C.muted, fontSize = 11.sp)
             if (state.conn == ConnState.CONNECTED) {
                 Text(if (state.ecuOnline) "Zündung an – Werte werden gelesen" else "Zündung aus – nur Batteriespannung",
                     color = C.muted, fontSize = 13.sp)
@@ -142,21 +150,29 @@ private fun ConnectionCard(state: ObdUiState, c: ObdController) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LoadingSpinner(18.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Initialisiere ELM327 …", color = C.muted, fontSize = 13.sp)
+                    Text("Verbinde mit dem Auto …", color = C.muted, fontSize = 13.sp)
                 }
             }
             OutlinedButton(onClick = c::disconnect) { Text("Trennen", color = C.text) }
         } else {
-            Text(platformHint, color = C.muted, fontSize = 13.sp)
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                c.discovery?.let { d ->
-                    Button(onClick = { if (state.scanning) c.stopScan() else c.startScan() }) {
-                        Text(if (state.scanning) "Suche stoppen" else "${d.label} suchen")
-                    }
-                }
-                OutlinedButton(onClick = { showWifi = !showWifi }) { Text("WLAN-Adapter", color = C.text) }
-                OutlinedButton(onClick = c::connectDemo) { Text("Demo-Modus", color = C.text) }
+            if (state.found.isEmpty() && !state.scanning) {
+                Text(
+                    "1. Adapter in die OBD-Buchse stecken (meist unter dem Lenkrad)\n2. Zündung an\n3. Auf „Suchen“ tippen und den Adapter wählen",
+                    color = C.text, fontSize = 14.sp, lineHeight = 21.sp,
+                )
+            }
+            c.discovery?.let { d ->
+                PillButton(
+                    if (state.scanning) "Suche stoppen" else "Adapter suchen (${d.label})",
+                    onClick = { if (state.scanning) c.stopScan() else c.startScan() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text("WLAN-Adapter", color = C.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { showWifi = !showWifi }.padding(vertical = 6.dp))
+                Text("Ohne Auto ausprobieren (Demo)", color = C.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(onClick = c::connectDemo).padding(vertical = 6.dp))
             }
             if (showWifi) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +188,16 @@ private fun ConnectionCard(state: ObdUiState, c: ObdController) {
                     Text("Suche läuft … (${state.found.size} gefunden)", color = C.muted, fontSize = 13.sp)
                 }
             }
-            state.found.forEach { a ->
+            // Wahrscheinliche OBD-Adapter zuerst; andere Bluetooth-Geräte (Kopfhörer, Uhren …) nur auf Wunsch
+            val likely = state.found.filter { it.looksLikeObd }
+            val others = state.found.filterNot { it.looksLikeObd }
+            if (others.isNotEmpty()) {
+                Text(
+                    if (showOthers) "Andere Geräte ausblenden" else "Andere Geräte anzeigen (${others.size})",
+                    color = C.accent, fontSize = 13.sp, modifier = Modifier.clickable { showOthers = !showOthers }.padding(vertical = 4.dp),
+                )
+            }
+            (likely + if (showOthers || likely.isEmpty() && !state.scanning) others else emptyList()).forEach { a ->
                 Row(
                     Modifier.fillMaxWidth()
                         .background(if (a.looksLikeObd) C.accent.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(12.dp))
@@ -183,7 +208,7 @@ private fun ConnectionCard(state: ObdUiState, c: ObdController) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(a.name, color = C.text, fontWeight = if (a.looksLikeObd) FontWeight.SemiBold else FontWeight.Normal)
-                        Text(listOfNotNull(a.kind.label, a.rssi?.let { "$it dBm" }, if (a.looksLikeObd) "OBD-Adapter?" else null).joinToString(" · "),
+                        Text(listOfNotNull(a.kind.label, if (a.looksLikeObd) "sieht nach OBD-Adapter aus" else null).joinToString(" · "),
                             color = C.muted, fontSize = 12.sp)
                     }
                     Text("Verbinden", color = C.accent, fontSize = 13.sp)
@@ -246,14 +271,20 @@ private fun DiagnosisCard(state: ObdUiState, c: ObdController) {
     ObdCard("Diagnose") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = c::readDtcs) { Text("Fehlercodes lesen") }
-            OutlinedButton(onClick = c::readVin) { Text("FIN lesen", color = C.text) }
+            OutlinedButton(onClick = c::readVin) { Text("Fahrgestellnr. lesen", color = C.text) }
         }
         state.milOn?.let { Text(if (it) "Motorkontrollleuchte: AN" else "Motorkontrollleuchte: aus", color = if (it) C.warn else C.ok) }
         state.dtcs?.let { codes ->
-            if (codes.isEmpty()) Text("Keine gespeicherten Fehlercodes", color = C.ok)
-            else codes.forEach { Text(it, color = C.text, fontFamily = FontFamily.Monospace, fontSize = 16.sp) }
+            if (codes.isEmpty()) Text("Keine gespeicherten Fehler – alles gut", color = C.ok)
+            else codes.forEach { code ->
+                val info = de.autoapp.obd.DtcText.describe(code, state.milOn)
+                Column {
+                    Text("${info.code} · ${info.text}", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(info.urgency.label, color = if (info.urgency == de.autoapp.obd.DtcText.Urgency.LOW) C.muted else C.warn, fontSize = 12.sp)
+                }
+            }
         }
-        state.vin?.let { Text("FIN: $it", color = C.text, fontFamily = FontFamily.Monospace) }
+        state.vin?.let { Text("Fahrgestellnummer: $it", color = C.text, fontFamily = FontFamily.Monospace) }
         Text("Fehlercodes werden nur gelesen, nie gelöscht.", color = C.muted, fontSize = 12.sp)
     }
 }
@@ -265,7 +296,7 @@ private fun ConsoleCard(state: ObdUiState, c: ObdController) {
     var cmd by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
-    ObdCard("Konsole", trailing = {
+    ObdCard("Konsole (für Profis)", trailing = {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(if (copied) "kopiert ✓" else "kopieren", color = C.accent, fontSize = 13.sp, modifier = Modifier.clickable {
                 clipboard.setText(AnnotatedString(state.log.joinToString("\n")))

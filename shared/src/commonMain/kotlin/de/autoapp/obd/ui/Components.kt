@@ -74,6 +74,9 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** true = Seite steckt unter einem Umschalter (Service | Rechnungen | ABE): großen Titel weglassen, der steht schon oben. */
+val LocalCompactHeader = androidx.compose.runtime.compositionLocalOf { false }
+
 /** Seitentitel „Mein Golf“ / „Verbrauch“ mit Untertitel und optionalem Element rechts. */
 @Composable
 fun ScreenHeader(
@@ -91,7 +94,8 @@ fun ScreenHeader(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Hauptseiten: großer Titel wie bei iOS; Unterseiten (mit Zurück) etwas kleiner
-            if (onBack == null) Text(title, color = c.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+            if (onBack == null && LocalCompactHeader.current) Unit
+            else if (onBack == null) Text(title, color = c.text, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
             else Text(title, color = c.text, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
             if (subtitle != null) Text(subtitle, color = c.muted, fontSize = 15.sp, lineHeight = 20.sp)
         }

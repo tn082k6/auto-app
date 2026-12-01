@@ -205,7 +205,8 @@ fun StartScreen(
                             append(if (avg != null) "${avg.de(1)} l/100 km" else "–")
                         }
                         if (fromDash) append("  laut Tacho")
-                        if (avg == null) append("  (Reichweite mit ${Consumption.rangeAverage(data).de(1)} geschätzt)")
+                        if (avg == null && data.fuelLiters != null) append("  (Reichweite mit ${Consumption.rangeAverage(data).de(1)} geschätzt)")
+                        if (avg == null && data.fuelLiters == null) append("  noch keine Daten")
                     },
                     color = c.text, fontSize = 14.sp, modifier = Modifier.weight(1f),
                 )
@@ -397,12 +398,9 @@ private fun ParkingCard(parking: Parking?, store: AppStore) {
                 // Tippen öffnet die Karte im Vollbild (die Vorschau selbst lässt sich nicht verschieben)
                 Box(Modifier.matchParentSize().clickable(role = Role.Button) { fullscreen = true })
             }
-        } else {
+        } else if (parking != null) {
             Box(Modifier.fillMaxWidth().height(80.dp).background(c.mapBg), contentAlignment = Alignment.Center) {
-                Text(
-                    if (parking == null) "Noch kein Parkplatz gespeichert" else "Für diesen Parkplatz gibt es keine Position",
-                    color = c.muted, fontSize = 12.sp,
-                )
+                Text("Für diesen Parkplatz gibt es keine Position", color = c.muted, fontSize = 12.sp)
             }
         }
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -423,8 +421,11 @@ private fun ParkingCard(parking: Parking?, store: AppStore) {
                     )
                     if (snap.isNotEmpty()) Text("Beim Abstellen: " + snap.joinToString(" · "), color = c.text, fontSize = 13.sp)
                 } else {
-                    Text("Kein Parkplatz gespeichert", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Die App speichert den Standort, wenn du den Adapter trennst.", color = c.muted, fontSize = 12.sp)
+                    Text("Parkplatz", color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Mit Adapter merkt sich die App den Ort automatisch, wenn du das Auto abstellst. Ohne Adapter: unten antippen.",
+                        color = c.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
                 }
                 if (busy) LoadingRow("Standort wird ermittelt …")
                 message?.let { Text(it, color = c.warn, fontSize = 12.sp) }

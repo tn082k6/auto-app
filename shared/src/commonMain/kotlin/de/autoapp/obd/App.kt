@@ -275,6 +275,13 @@ private fun AppContent(store: AppStore) {
 
     AppTheme(dark = data.darkMode) {
         val c = colors()
+        // Neue Nutzer: kurze Einführung statt gleich der Beispieldaten
+        if (data.isSample && !data.onboardingDone) {
+            Box(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+                de.autoapp.obd.ui.OnboardingScreen(data, store)
+            }
+            return@AppTheme
+        }
         val backTarget = remember { BackTarget() }
         // Auf den Reitern: zurück zum vorigen Reiter, sonst zur Startseite
         backTarget.tabs = when {
@@ -338,6 +345,7 @@ private fun AppContent(store: AppStore) {
                                 LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { section = Section.entries[it] } }
                                 Box(Modifier.weight(1f)) {
                                     HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+                                      CompositionLocalProvider(de.autoapp.obd.ui.LocalCompactHeader provides true) {
                                         when (Section.entries[page]) {
                                             Section.SERVICE -> ServiceScreen(
                                                 data = data, store = store, obd = obdState,
@@ -354,6 +362,7 @@ private fun AppContent(store: AppStore) {
                                                 onOpenInvoice = { id -> openInvoiceId = id; section = Section.RECHNUNGEN },
                                             )
                                         }
+                                      }
                                     }
                                 }
                             }
